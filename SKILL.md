@@ -1,26 +1,43 @@
 ---
 name: session-migration
-description: 通用会话迁移Prompt。任何AI工具、任何任务类型都能直接复制使用。将当前会话的关键状态打包，迁移到新会话继续。
-tags:
-  - migration
-  - context
-  - prompt
+description: >
+  Migrate conversation context to a fresh session without losing progress. Use this skill whenever the user
+  wants to continue in a new chat, mentions context getting long/confused/dirty, asks to "pack up" current
+  state, or says they need to start a new conversation. Works across all AI tools (ChatGPT, Claude, agents)
+  and all task types — writing, coding, research, planning, analysis, learning. Produces a self-contained
+  handoff summary that the new session's AI can pick up immediately.
 ---
 
-# 会话迁移
+# Session Migration
 
-当用户要求迁移会话、打包当前状态、或需要换新会话继续时使用。
+Help users pack their current conversation state into a portable summary, so a fresh session can pick up exactly where they left off.
 
-## 通用迁移 Prompt
+## When to Trigger
 
-直接复制以下内容，粘贴给当前对话的AI：
+Activate when the user:
+- Asks to migrate, transfer, or export conversation state
+- Says the context is getting long, confused, or "dirty"
+- Wants to "start fresh but keep what we've done"
+- Asks for a summary of progress so far (with intent to continue elsewhere)
+- Explicitly says "I need to move to a new chat/session"
 
-```
-请帮我整理当前对话的完整状态，我要迁移到新会话继续。
+## Step 1 — Identify the Current Phase
 
-先判断当前阶段：发散探索 / 收敛执行 / 校验纠错。如果同时有多条任务线，分别标注每条所处的阶段。
-然后按以下结构输出，只保留确定信息，不猜测不脑补：
+Before extracting anything, determine what *type* of work the user has been doing. This affects what information matters most:
 
+| Phase | Signals | Prioritize |
+|-------|---------|------------|
+| **Exploration** | Brainstorming, comparing options, gathering info | Directional judgments, open questions, what's been considered |
+| **Execution** | Writing, coding, building, producing output | Exact progress, file states, partial deliverables |
+| **Validation** | Reviewing, debugging, correcting, iterating | What went wrong, what was tried, current error state |
+
+If multiple task lines are running concurrently, tag each one separately.
+
+## Step 2 — Extract the Summary
+
+Use this exact template. Output only confirmed information — no guessing, no filler.
+
+```markdown
 ## 目标
 主要在做什么，要达成什么。如果有多条任务线，分别列出，标出主线
 
@@ -46,53 +63,19 @@ tags:
 要求：条目式输出，每条自包含。新会话的 AI 看了就能直接接上。
 ```
 
-## 设计说明
+## Step 3 — Quality Check
 
-### 六段结构的来源
+Before delivering, verify:
 
-基于 Hermes Agent 上下文压缩模板（12段实战验证结构）精简而来：
+1. **Could a fresh AI continue without asking the user anything?** If not, add the missing context.
+2. **Are rejected approaches clearly marked with reasons?** This is the #1 thing people forget, and the most painful to re-discover.
+3. **Is "具体信息" actually specific?** File paths, parameter values, URLs, version numbers — not vague descriptions.
+4. **Is anything just filler?** Cut it. The summary should be dense and scannable.
 
-| Hermes 压缩模板（12段） | 迁移 Prompt（6段） | 说明 |
-|---|---|---|
-| Goal | **目标** | 直接对应 |
-| Constraints & Preferences | **关键约束** | 合并 |
-| Key Decisions | **已确认的结论** | 直接对应 |
-| Resolved Questions | 已确认的结论（吸收） | 合并 |
-| Completed Actions | **进度 ✅** | 直接对应 |
-| Active State | 具体信息（吸收） | 合并 |
-| In Progress | **进度 🔧** | 直接对应 |
-| Blocked | 已否决/具体信息（吸收） | 合并 |
-| Pending User Asks | **进度 ⏳** | 直接对应 |
-| Relevant Files | **具体信息** | 合并 |
-| Remaining Work | **进度 ⏳** | 直接对应 |
-| Critical Context | **具体信息** | 直接对应 |
+## Gotchas
 
-### 四状态阶段判断
-
-来自 LifeOS 运行时框架。让 AI 先判断用户在做什么类型的事：
-- **发散探索** — 脑暴、探索可能性、收集信息。侧重保留方向性判断
-- **收敛执行** — 确定方案、写文章、改代码。侧重保留操作进度
-- **校验纠错** — 检查结果、改 bug、调整方向。侧重保留错误上下文和修复思路
-
-### 测试结果
-
-用3个真实长会话做对比测试，5维度评估（覆盖度、精准度、踩坑防护、可接续性、篇幅）：
-
-| 场景 | V1 | V3 | 变化 |
-|------|-----|-----|------|
-| 技术操作（飞书wiki同步） | 9.4 | 9.2 | 持平 |
-| 写作+研究+多任务混合（228条） | 3.2 | 4.55 | **+1.35** |
-| 写作+配图+源码分析混合 | 4.4 | ~4.6 | +0.2 |
-
-V3 解决了 V1 的三个核心缺陷：
-
-1. **多任务并行支持** — "如果有多条任务线，分别标注"
-2. **写作场景的软否决** — "迭代中不认可的角度/写法/方向"
-3. **多工件状态追踪** — "涉及多个文件时，列出每个文件各自状态"
-
-### 迁移时机建议
-
-- 要求高质量的任务（写文章、系统设计）：上下文到 40-50% 时迁移
-- 普通对话/问答：50-60% 可以
-- 探索性对话：60-70%
-- Agent 用户（工具调用多）：比 Chatbot 用户提前 10-15%
+- **Multiple concurrent tasks** — Users often run 2-3 workstreams in one session. If you only track the "main" one, you'll lose the others. Tag each task line's phase and progress separately.
+- **Soft rejections in creative work** — Not every rejection is a hard "we decided against X." In writing/design, there are subtle rejections: "this paragraph doesn't feel right," "I tried this angle but it didn't land." Capture these too — they prevent the new session from regurgitating the same bad drafts.
+- **Multi-file projects** — When a task produces multiple files (article + images + config), list each file's status individually and explain how they relate. A single "article done" might miss that the cover image isn't generated yet.
+- **The user doesn't know they need to migrate** — Sometimes context degradation is obvious to you before the user notices. If the conversation is getting circular, repetitive, or producing lower-quality output, proactively suggest migration.
+- **Don't over-summarize** — The goal is a working handoff, not a brief abstract. Specific decisions, specific file paths, specific rejections. Err on the side of including too much detail over too little.
