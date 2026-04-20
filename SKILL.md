@@ -72,6 +72,19 @@ Before delivering, verify:
 3. **Is "具体信息" actually specific?** File paths, parameter values, URLs, version numbers — not vague descriptions.
 4. **Is anything just filler?** Cut it. The summary should be dense and scannable.
 
+## User Attachments
+
+After extracting the standard summary, **always ask if the user has extra instructions for the new session**. Common examples:
+
+- "Focus on X, skip Y" — redirect the new session's priority
+- "First check file Z for recent changes" — preload verification steps
+- "Don't repeat the discussion about A, just use the decision" — suppress re-exploration
+- "Also do B while you're at it" — inject an additional task line
+
+If the user provides attachments, append a `## 附加要求` section to the summary with their exact instructions. The new session must treat these as **constraints**, not suggestions.
+
+If no attachments are given, skip this section silently.
+
 ## Gotchas
 
 - **Multiple concurrent tasks** — Users often run 2-3 workstreams in one session. If you only track the "main" one, you'll lose the others. Tag each task line's phase and progress separately.
